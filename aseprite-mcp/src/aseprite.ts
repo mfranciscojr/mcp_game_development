@@ -95,7 +95,7 @@ export async function runLua(luaBody: string): Promise<AsepriteResult> {
     });
 
     // Parse JSON from stdout — Aseprite may print warnings before our JSON
-    const jsonMatch = stdout.match(/\{[\s\S]*\}$/);
+    const jsonMatch = stdout.trimEnd().match(/\{[\s\S]*\}$/);
     if (!jsonMatch) {
       throw new Error(`No JSON in Aseprite output: ${stdout.slice(0, 500)}`);
     }

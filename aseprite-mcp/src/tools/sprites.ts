@@ -46,7 +46,7 @@ export async function getSpriteInfo(params: { path: string }) {
     local layers = jsonArray()
     for i, l in ipairs(s.layers) do
       layers[i] = {
-        name = l.name, type = l.type or "normal",
+        name = l.name, type = l.isGroup and "group" or "normal",
         visible = l.isVisible, opacity = l.opacity,
         blendMode = tostring(l.blendMode)
       }

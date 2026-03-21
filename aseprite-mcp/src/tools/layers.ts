@@ -24,7 +24,7 @@ export async function listLayers(params: { path: string }) {
       local result = jsonArray()
       for i, l in ipairs(layers) do
         local entry = {
-          name = l.name, type = l.type or "normal",
+          name = l.name, type = l.isGroup and "group" or "normal",
           visible = l.isVisible, opacity = l.opacity,
           blendMode = tostring(l.blendMode)
         }

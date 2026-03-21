@@ -29,6 +29,7 @@ export async function exportSpritesheet(params: {
 }) {
   const p = luaEscape(params.path);
   const img = luaEscape(params.outputImage);
+  const dataFile = params.outputData ? luaEscape(params.outputData) : "/tmp/mcp-sheet-tmp.json";
   const layoutMap: Record<string, string> = {
     horizontal: "SpriteSheetType.HORIZONTAL",
     vertical: "SpriteSheetType.VERTICAL",
@@ -43,13 +44,13 @@ export async function exportSpritesheet(params: {
       ui = false,
       type = ${luaType},
       textureFilename = "${img}",
-      ${params.outputData ? `dataFilename = "${luaEscape(params.outputData)}",` : ""}
+      dataFilename = "${dataFile}",
       dataFormat = SpriteSheetDataFormat.JSON_ARRAY${params.tag ? `,
       tag = "${luaEscape(params.tag)}"` : ""}
     }
     ok({
       imagePath = "${img}",
-      dataPath = ${params.outputData ? `"${luaEscape(params.outputData)}"` : "nil"},
+      dataPath = ${params.outputData ? `"${dataFile}"` : "nil"},
       frameCount = #s.frames,
       sheetWidth = s.width,
       sheetHeight = s.height
