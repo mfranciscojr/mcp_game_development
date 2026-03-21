@@ -1,5 +1,5 @@
 // tools/sprites.ts
-import { runLua } from "../aseprite.js";
+import { runLua, luaEscape } from "../aseprite.js";
 
 export async function createSprite(params: {
   width: number; height: number; colorMode?: string; savePath: string;
@@ -9,17 +9,17 @@ export async function createSprite(params: {
   const luaMode = modeMap[mode] ?? "RGB";
   return runLua(`
     local s = Sprite(${params.width}, ${params.height}, ColorMode.${luaMode})
-    s:saveAs("${params.savePath}")
-    ok({path = "${params.savePath}", width = s.width, height = s.height, colorMode = "${mode}"})
+    s:saveAs("${luaEscape(params.savePath)}")
+    ok({path = "${luaEscape(params.savePath)}", width = s.width, height = s.height, colorMode = "${luaEscape(mode)}"})
   `);
 }
 
 export async function openSprite(params: { path: string }) {
   return runLua(`
-    local s = app.open("${params.path}")
-    if not s then fail("Could not open: ${params.path}"); return end
+    local s = app.open("${luaEscape(params.path)}")
+    if not s then fail("Could not open: ${luaEscape(params.path)}"); return end
     ok({
-      path = "${params.path}",
+      path = "${luaEscape(params.path)}",
       width = s.width, height = s.height,
       frames = #s.frames, layers = #s.layers,
       colorMode = tostring(s.colorMode),
@@ -31,17 +31,17 @@ export async function openSprite(params: { path: string }) {
 export async function saveSprite(params: { path: string; savePath?: string }) {
   const savePath = params.savePath ?? params.path;
   return runLua(`
-    local s = app.open("${params.path}")
-    if not s then fail("Could not open: ${params.path}"); return end
-    ${params.savePath ? `s:saveCopyAs("${params.savePath}")` : `s:saveAs("${params.path}")`}
-    ok({path = "${savePath}"})
+    local s = app.open("${luaEscape(params.path)}")
+    if not s then fail("Could not open: ${luaEscape(params.path)}"); return end
+    ${params.savePath ? `s:saveCopyAs("${luaEscape(params.savePath)}")` : `s:saveAs("${luaEscape(params.path)}")`}
+    ok({path = "${luaEscape(savePath)}"})
   `);
 }
 
 export async function getSpriteInfo(params: { path: string }) {
   return runLua(`
-    local s = app.open("${params.path}")
-    if not s then fail("Could not open: ${params.path}"); return end
+    local s = app.open("${luaEscape(params.path)}")
+    if not s then fail("Could not open: ${luaEscape(params.path)}"); return end
 
     local layers = jsonArray()
     for i, l in ipairs(s.layers) do
@@ -76,10 +76,10 @@ export async function resizeSprite(params: {
 }) {
   const method = params.method ?? "nearest";
   return runLua(`
-    local s = app.open("${params.path}")
-    if not s then fail("Could not open: ${params.path}"); return end
-    app.command.SpriteSize{ui = false, width = ${params.width}, height = ${params.height}, method = "${method}"}
-    s:saveAs("${params.path}")
-    ok({path = "${params.path}", width = s.width, height = s.height})
+    local s = app.open("${luaEscape(params.path)}")
+    if not s then fail("Could not open: ${luaEscape(params.path)}"); return end
+    app.command.SpriteSize{ui = false, width = ${params.width}, height = ${params.height}, method = "${luaEscape(method)}"}
+    s:saveAs("${luaEscape(params.path)}")
+    ok({path = "${luaEscape(params.path)}", width = s.width, height = s.height})
   `);
 }
