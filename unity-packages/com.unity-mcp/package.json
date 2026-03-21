@@ -1,0 +1,10 @@
+{
+  "name": "com.unity-mcp",
+  "version": "1.0.0",
+  "displayName": "Unity MCP",
+  "description": "HTTP server that exposes Unity Editor state (compile status, logs, scene hierarchy, play mode control) to Claude Code via MCP.",
+  "unity": "2021.3",
+  "author": {
+    "name": "Office Souls Dev"
+  }
+}

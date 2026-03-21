@@ -1,0 +1,36 @@
+# CLAUDE.md
+
+This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
+
+## What This Is
+
+A Unity Editor package (`com.unity-mcp`) that exposes Unity Editor state to Claude Code via a local HTTP server on port 6400. The Node.js MCP server that wraps this HTTP API lives separately at `Office_Souls_2d/unity-mcp/`; Claude Code's MCP config in `~/.claude/settings.json` points to that Node.js server.
+
+## Installing into a Unity Project
+
+1. Unity → **Window → Package Manager** → **+** → **Add package from disk...**
+2. Select `unity-packages/com.unity-mcp/package.json`
+3. Confirm `[UnityMCP] Listening on port 6400` appears in the Console
+
+Only one Unity project can hold port 6400 at a time. To disable without uninstalling, rename `Editor/` to `Editor~` inside the package folder.
+
+## Package Structure
+
+All C# lives under `unity-packages/com.unity-mcp/Editor/` in the `UnityMCP` namespace, Editor-only assembly (`UnityMCP.Editor.asmdef`):
+
+- **`UnityMCPServer.cs`** — `[InitializeOnLoad]` entry point; starts `HttpListener` on port 6400, routes requests to handlers, stops cleanly on `AssemblyReloadEvents.beforeAssemblyReload`
+- **`MainThreadQueue.cs`** — Cross-thread bridge; HTTP handler threads enqueue lambdas and block (up to 5 s) while `EditorApplication.update` drains them on the main thread
+- **`CompileBuffer.cs`** — Subscribes to `CompilationPipeline` events; accumulates errors/warnings across assembly compilation; thread-safe via `lock`
+- **`LogBuffer.cs`** — Subscribes to `Application.logMessageReceived`; ring buffer of 1 000 log entries; thread-safe via `lock`
+- **`McpResponse.cs`** — Serialization helpers: `Ok(dataJson)` / `Error(message)` + manual JSON string escaping (no external JSON library)
+- **`Handlers/CompileHandler.cs`** — `GET /compile`; also owns the shared `Send()` helper used by all handlers
+- **`Handlers/LogHandler.cs`** — `GET /logs?count=N&filter=error|warning|log`
+- **`Handlers/SceneHandler.cs`** — `GET /scene`; serializes active scene hierarchy (max 200 objects, depth 5)
+- **`Handlers/PlayModeHandler.cs`** — `POST /playmode` with `{"action":"enter"|"exit"|"pause"}`
+
+## Key Architecture Constraints
+
+- All Unity API calls (`EditorApplication`, `SceneManager`, etc.) **must** run on the main thread via `MainThreadQueue.Dispatch()`. The listener and handler methods run on background threads.
+- JSON is built with `StringBuilder` — there is no `Newtonsoft.Json` or `System.Text.Json` dependency. Keep it that way; the package has no external references.
+- `CompileBuffer.GetState()` and `LogBuffer.GetEntries()` use their own `lock` internally and can be called from `Dispatch` lambdas safely.
+- The response envelope is always `{"success":bool,"data":<json>|null,"error":"string"|null}`.
