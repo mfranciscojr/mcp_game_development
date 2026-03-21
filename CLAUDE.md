@@ -28,6 +28,7 @@ All C# lives under `unity-packages/com.unity-mcp/Editor/` in the `UnityMCP` name
 - **`Handlers/SceneHandler.cs`** — `GET /scene`; serializes active scene hierarchy (max 200 objects, depth 5)
 - **`Handlers/PlayModeHandler.cs`** — `POST /playmode` with `{"action":"enter"|"exit"|"pause"}`
 - **`Handlers/GameObjectHandler.cs`** — `GET /gameobject?name=<path>[&component=<TypeName>]`; without `component` returns the component list; with `component` reflects public fields and properties up to depth 2
+- **`Handlers/SetComponentHandler.cs`** — `POST /setcomponent` with `{"name":"<path>","component":"<TypeName>","field":"<fieldName>","value":<jsonValue>}`; sets a public instance field via reflection; supports bool, numerics, string, enum, Vector2/3/4, Quaternion, Color
 
 ## Key Architecture Constraints
 

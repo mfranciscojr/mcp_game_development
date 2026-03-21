@@ -93,7 +93,8 @@ namespace UnityMCP
                 else if (path == "/logs"       && method == "GET")  LogHandler.Handle(req, res);
                 else if (path == "/scene"      && method == "GET")  SceneHandler.Handle(req, res);
                 else if (path == "/playmode"   && method == "POST") PlayModeHandler.Handle(req, res);
-                else if (path == "/gameobject" && method == "GET")  GameObjectHandler.Handle(req, res);
+                else if (path == "/gameobject"    && method == "GET")  GameObjectHandler.Handle(req, res);
+                else if (path == "/setcomponent"  && method == "POST") SetComponentHandler.Handle(req, res);
                 else    CompileHandler.Send(res, 404, McpResponse.Error("Not found"));
             }
             catch (Exception ex)
