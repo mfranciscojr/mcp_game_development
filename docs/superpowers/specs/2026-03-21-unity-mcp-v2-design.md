@@ -25,6 +25,10 @@ A new `Editor/GameObjectFinder.cs` providing `GameObjectFinder.Find(string path)
 
 **Callers updated**: `GameObjectHandler`, `SetComponentHandler`, and all new mutation handlers.
 
+### Response sending convention
+
+All handlers (existing and new) send responses via `CompileHandler.Send(res, statusCode, json)`. This is a static helper that writes the JSON body, sets `Content-Type: application/json`, and closes the output stream. New handlers must use this same method.
+
 ### Undo integration
 
 All mutation endpoints call `Undo.RecordObject(target, "MCP: <description>")` before modifying state. This makes every Claude-initiated change reversible via Ctrl+Z in Unity.
@@ -51,7 +55,7 @@ Applies to:
 |---|---|---|
 | `create` | `parent` (optional path) | Creates empty GameObject. If `parent` set, parents it. Uses `Undo.RegisterCreatedObjectUndo`. Returns new object path/name. |
 | `delete` | — | Finds object by `name`, destroys it via `Undo.DestroyObjectImmediate`. |
-| `duplicate` | — | Finds object by `name`, duplicates via `Undo.RegisterCreatedObjectUndo` on the clone. Returns new object path/name. |
+| `duplicate` | — | Finds object by `name`, clones it via `Object.Instantiate(go)`, parents the clone to the same parent as the original, then calls `Undo.RegisterCreatedObjectUndo(clone, "MCP: duplicate")`. Unity appends "(Clone)" to the name by default. Returns new object path/name. |
 | `rename` | `newName` (string) | Finds object by `name`, renames via `Undo.RecordObject`. |
 | `setactive` | `active` (bool) | Finds object by `name`, calls `SetActive`. Uses `Undo.RecordObject`. |
 
@@ -70,7 +74,7 @@ Applies to:
 
 **Behavior**:
 - **add**: Looks up type by name across all loaded assemblies (`AppDomain.CurrentDomain.GetAssemblies()`). Uses `Undo.AddComponent(go, type)`. Returns the component type name.
-- **remove**: Finds component instance on object (case-insensitive name match). Destroys via `Undo.DestroyObjectImmediate(component)`.
+- **remove**: Finds component instance on object (case-insensitive name match, skipping null entries from missing scripts). Destroys via `Undo.DestroyObjectImmediate(component)`.
 
 **Response**: `{"success":true,"data":{"gameObject":"<name>","component":"<TypeName>","action":"<action>"},"error":null}`
 
@@ -98,8 +102,8 @@ Applies to:
 ```
 
 **Implementation**:
-- `fps`: `1f / Time.unscaledDeltaTime` (0 if not in play mode)
-- `frameTime`: `Time.unscaledDeltaTime` (0 if not in play mode)
+- `fps`: If `EditorApplication.isPlaying` is false, return 0; otherwise `1f / Time.unscaledDeltaTime`
+- `frameTime`: If `EditorApplication.isPlaying` is false, return 0; otherwise `Time.unscaledDeltaTime`
 - `memoryUsedMB`: `Profiler.GetTotalAllocatedMemoryLong() / (1024 * 1024)`
 - `gcCollections`: `GC.CollectionCount(0)` (gen-0 collections)
 - `totalObjectCount`: `Resources.FindObjectsOfTypeAll<GameObject>().Length`
@@ -183,18 +187,25 @@ Applies to:
 
 ## Routing Changes
 
-`UnityMCPServer.HandleRequest` adds these routes:
+`UnityMCPServer.HandleRequest` updated routing block (full):
 
-```
-POST /gameobject   → GameObjectMutationHandler.Handle
-POST /component    → ComponentHandler.Handle
-GET  /stats        → StatsHandler.Handle
-POST /undo         → UndoHandler.Handle
-GET  /project      → ProjectHandler.Handle
-GET  /assets       → AssetHandler.Handle
+```csharp
+if      (path == "/compile"      && method == "GET")  CompileHandler.Handle(req, res);
+else if (path == "/logs"         && method == "GET")  LogHandler.Handle(req, res);
+else if (path == "/scene"        && method == "GET")  SceneHandler.Handle(req, res);
+else if (path == "/playmode"     && method == "POST") PlayModeHandler.Handle(req, res);
+else if (path == "/gameobject"   && method == "GET")  GameObjectHandler.Handle(req, res);
+else if (path == "/gameobject"   && method == "POST") GameObjectMutationHandler.Handle(req, res);
+else if (path == "/setcomponent" && method == "POST") SetComponentHandler.Handle(req, res);
+else if (path == "/component"    && method == "POST") ComponentHandler.Handle(req, res);
+else if (path == "/stats"        && method == "GET")  StatsHandler.Handle(req, res);
+else if (path == "/undo"         && method == "POST") UndoHandler.Handle(req, res);
+else if (path == "/project"      && method == "GET")  ProjectHandler.Handle(req, res);
+else if (path == "/assets"       && method == "GET")  AssetHandler.Handle(req, res);
+else    CompileHandler.Send(res, 404, McpResponse.Error("Not found"));
 ```
 
-Note: `GET /gameobject` continues to route to the existing `GameObjectHandler` (read-only inspection). `POST /gameobject` routes to the new `GameObjectMutationHandler` (mutations).
+`GET /gameobject` routes to the existing read-only `GameObjectHandler`. `POST /gameobject` routes to the new `GameObjectMutationHandler`.
 
 ## File Inventory
 
