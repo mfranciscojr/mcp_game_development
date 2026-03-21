@@ -84,7 +84,7 @@ aseprite-mcp/
 
 **`resize_sprite`**
 - Params: `path` (string), `width` (int), `height` (int), `method` (optional: "nearest"|"bilinear", default "nearest")
-- Lua: Opens, `s:resize(w, h)`, saves
+- Lua: Opens, uses `app.command.SpriteSize{ui=false, width=w, height=h, method=methodInt}` where method maps to integer (0=nearest, 1=bilinear), saves
 - Returns: `{path, width, height}`
 
 ### Layers (5 tools)
@@ -122,8 +122,8 @@ aseprite-mcp/
 - Returns: `{frameCount, frames: [{index, duration}]}`
 
 **`create_frame`**
-- Params: `path` (string), `afterFrame` (optional int, default last), `copyFrom` (optional int, duplicates that frame)
-- Lua: `s:newFrame(afterFrame)` or `s:newFrame(s.frames[copyFrom])`
+- Params: `path` (string), `copyFrom` (optional int — frame number to duplicate; if omitted, creates an empty frame at end via `app.command.NewFrame{ui=false, content="empty"}`)
+- Lua: If `copyFrom` provided, `s:newFrame(s.frames[copyFrom])` (copies that frame and inserts after it). If omitted, `app.command.NewFrame{ui=false, content="empty"}` appends an empty frame.
 - Returns: `{frameCount, newFrameIndex}`
 
 **`list_tags`**
@@ -138,16 +138,18 @@ aseprite-mcp/
 
 ### Drawing (5 tools)
 
-All drawing tools operate on the active image of a specified layer and frame. Colors are hex strings (e.g. `"#FF0000"` or `"#FF000080"` for alpha).
+All drawing tools operate on a specified layer and frame. Colors are hex strings (e.g. `"#FF0000"` or `"#FF000080"` for alpha). The generated Lua includes a shared `hexToColor` helper that parses hex to `Color{r=..., g=..., b=..., a=...}`.
+
+**Layer/frame targeting:** Each drawing script must: open the sprite, find the layer by name (default: `app.layer`), set `app.frame` to the target frame (default: frame 1), then ensure a cel exists for that layer+frame (create one if missing via `s:newCel(layer, frame)`). For `app.useTool` calls, pass `layer=layer, frame=frame` to target the correct cel.
 
 **`draw_pixel`**
 - Params: `path` (string), `x` (int), `y` (int), `color` (hex), `layer` (optional string), `frame` (optional int)
-- Lua: Uses `image:drawPixel(x, y, color)`
+- Lua: Targets layer+frame, gets `cel.image`, calls `image:drawPixel(x - cel.position.x, y - cel.position.y, app.pixelColor.rgba(r,g,b,a))`, saves
 - Returns: `{x, y, color}`
 
 **`draw_line`**
 - Params: `path` (string), `x1`, `y1`, `x2`, `y2` (int), `color` (hex), `thickness` (optional int, default 1), `layer` (optional), `frame` (optional)
-- Lua: Uses `app.useTool{tool="line", points={Point(x1,y1), Point(x2,y2)}, color=color, brush=Brush(thickness)}`
+- Lua: Uses `app.useTool{tool="line", points={Point(x1,y1), Point(x2,y2)}, color=hexToColor(color), brush=Brush(thickness), layer=layer, frame=frame}`
 - Returns: `{from: [x1,y1], to: [x2,y2], color}`
 
 **`draw_rect`**
@@ -162,7 +164,7 @@ All drawing tools operate on the active image of a specified layer and frame. Co
 
 **`flood_fill`**
 - Params: `path`, `x`, `y` (int), `color` (hex), `layer` (optional), `frame` (optional)
-- Lua: Uses `app.useTool{tool="paint_bucket", points={Point(x,y)}, color=color}`
+- Lua: Uses `app.useTool{tool="paint_bucket", points={Point(x,y)}, color=hexToColor(color), layer=layer, frame=frame}`
 - Returns: `{x, y, color}`
 
 ### Palette (3 tools)
@@ -179,19 +181,19 @@ All drawing tools operate on the active image of a specified layer and frame. Co
 
 **`load_palette`**
 - Params: `path` (string), `palettePath` (string)
-- Lua: `app.command.LoadPalette{filename=palettePath}`, save
+- Lua: `app.command.LoadPalette{ui=false, filename=palettePath}`, save
 - Returns: `{paletteColors}`
 
 ### Export (4 tools)
 
 **`export_png`**
 - Params: `path` (string), `outputPath` (string), `frame` (optional int), `layer` (optional string), `scale` (optional float, default 1)
-- Lua: Opens, applies layer/frame filters, `s:saveCopyAs(outputPath)` (or CLI `--save-as` with flags)
+- Lua: Opens sprite. If `layer` specified, hides all other layers. If `frame` specified, sets `app.frame = s.frames[frame]`. If `scale` != 1, uses `app.command.SpriteSize{ui=false, scale=scale}`. Calls `s:saveCopyAs(outputPath)`. No permanent modifications (all changes discarded since batch mode doesn't auto-save the source).
 - Returns: `{outputPath, width, height}`
 
 **`export_spritesheet`**
 - Params: `path` (string), `outputImage` (string), `outputData` (optional string for JSON), `layout` (optional: "horizontal"|"vertical"|"rows"|"packed", default "packed"), `tag` (optional string to filter frames)
-- Lua: Uses `app.command.ExportSpriteSheet{...}`
+- Lua: Opens sprite, calls `app.command.ExportSpriteSheet{ui=false, type=layoutEnum, textureFilename=outputImage, dataFilename=outputData, dataFormat=1, tag=tag}` where layout maps to: "horizontal"→SpriteSheetType.HORIZONTAL, "vertical"→SpriteSheetType.VERTICAL, "rows"→SpriteSheetType.ROWS, "packed"→SpriteSheetType.PACKED. `dataFormat=1` means JSON array format.
 - Returns: `{imagePath, dataPath, frameCount, sheetWidth, sheetHeight}`
 
 **`export_gif`**
@@ -201,7 +203,7 @@ All drawing tools operate on the active image of a specified layer and frame. Co
 
 **`export_slices`**
 - Params: `path` (string), `outputDir` (string), `format` (optional: "png"|"gif", default "png")
-- Lua: Iterates slices, crops and exports each
+- Lua: Opens sprite, iterates `s.slices`. For each slice: gets `slice.bounds` (Rectangle), creates a temp `Sprite(bounds.width, bounds.height)`, uses `image:drawSprite(s, frame, -bounds.x, -bounds.y)` to copy the region, calls `tempSprite:saveCopyAs(outputDir/sliceName.format)`, closes temp sprite. This avoids modifying the source sprite.
 - Returns: `{slices: [{name, path, bounds}]}`
 
 ## Lua JSON Serializer
@@ -218,8 +220,15 @@ local function jsonEncode(v)
     return '"' .. v:gsub('\\','\\\\'):gsub('"','\\"'):gsub('\n','\\n'):gsub('\r','\\r'):gsub('\t','\\t') .. '"'
   end
   if t == "table" then
-    -- array check: sequential integer keys starting at 1
-    local isArray = #v > 0
+    -- array check: has sequential integer keys starting at 1, or is explicitly empty
+    -- Convention: use setmetatable(t, {__is_array=true}) to mark empty arrays
+    local isArray = false
+    local mt = getmetatable(v)
+    if mt and mt.__is_array then
+      isArray = true
+    elseif #v > 0 then
+      isArray = true
+    end
     if isArray then
       local parts = {}
       for i = 1, #v do parts[i] = jsonEncode(v[i]) end
@@ -234,9 +243,24 @@ local function jsonEncode(v)
   end
   return '"' .. tostring(v) .. '"'
 end
+
+-- Helper: mark a table as a JSON array (needed for empty arrays)
+local function jsonArray(t) return setmetatable(t or {}, {__is_array=true}) end
 ```
 
+**Known limitation:** Do not construct mixed tables (both integer and string keys). String-keyed entries will be silently dropped when serialized as an array. All tool scripts must use pure arrays or pure objects.
+
 This is stored in `src/lua-json.ts` and prepended to every generated script.
+
+## Lua Shared Helpers
+
+In addition to the JSON serializer, every generated script includes:
+
+**`hexToColor(hex)`** — Parses hex color strings (`"#RRGGBB"` or `"#RRGGBBAA"`) into Aseprite `Color{r=..., g=..., b=..., a=...}` objects. Used by all drawing tools and `set_palette_color`.
+
+**`ui=false` convention** — All `app.command` calls must include `ui=false` to suppress dialogs in batch mode. Without this, commands may hang waiting for user input. This applies to: `SpriteSize`, `LoadPalette`, `ExportSpriteSheet`, `NewFrame`, and any future command usage.
+
+Both helpers are stored alongside the JSON serializer in `src/lua-json.ts`.
 
 ## Configuration
 
