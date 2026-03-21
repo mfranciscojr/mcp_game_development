@@ -43,3 +43,41 @@ All C# lives under `unity-packages/com.unity-mcp/Editor/` in the `UnityMCP` name
 - JSON is built with `StringBuilder` — there is no `Newtonsoft.Json` or `System.Text.Json` dependency. Keep it that way; the package has no external references.
 - `CompileBuffer.GetState()` and `LogBuffer.GetEntries()` use their own `lock` internally and can be called from `Dispatch` lambdas safely.
 - The response envelope is always `{"success":bool,"data":<json>|null,"error":"string"|null}`.
+
+## Aseprite MCP Server
+
+TypeScript MCP server at `aseprite-mcp/` that enables Claude Code to create and edit Aseprite pixel art files.
+
+### Architecture
+
+```
+Claude Code → @modelcontextprotocol/sdk (stdio) → aseprite-mcp
+                                                        ↓
+                               aseprite -b --script /tmp/mcp-xxxx.lua
+                                                        ↓
+                                           Lua script → JSON stdout
+```
+
+Each tool call generates a Lua script, spawns Aseprite in batch mode, and parses JSON from stdout. The source sprite is never modified unless the tool explicitly saves it.
+
+### Key Files
+
+- **`aseprite-mcp/src/aseprite.ts`** — Binary discovery (`ASEPRITE_PATH` env var or platform scan), `luaEscape()` helper, `runLua()` executor
+- **`aseprite-mcp/src/lua-json.ts`** — `LUA_PREAMBLE` string prepended to every Lua script; contains JSON serializer, `jsonArray()`, `hexToColor()`, `ok()`/`fail()` helpers
+- **`aseprite-mcp/src/tools/sprites.ts`** — create, open, save, info, resize
+- **`aseprite-mcp/src/tools/layers.ts`** — list, create, delete, set properties, flatten
+- **`aseprite-mcp/src/tools/frames.ts`** — list frames, create frame, list tags, create tag
+- **`aseprite-mcp/src/tools/drawing.ts`** — pixel, line, rect, circle, flood fill
+- **`aseprite-mcp/src/tools/palette.ts`** — get, set color, load
+- **`aseprite-mcp/src/tools/export.ts`** — png, spritesheet, gif, slices
+- **`aseprite-mcp/src/index.ts`** — MCP server entry point; registers all 26 tools with zod schemas
+
+### Build
+
+```bash
+cd aseprite-mcp && npm run build
+```
+
+### Safety
+
+All string parameters interpolated into Lua scripts are sanitized with `luaEscape()` before use. Never interpolate user-controlled strings directly into Lua without escaping.
