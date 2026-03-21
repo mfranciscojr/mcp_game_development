@@ -12,6 +12,14 @@ A Unity Editor package that exposes Unity Editor state to Claude Code via a loca
 | `set_play_mode` | `POST /playmode` | Enter, exit, or pause Play Mode |
 | `get_gameobject` | `GET /gameobject` | Component list or field/property values for a specific GameObject |
 | `set_component` | `POST /setcomponent` | Set a public field on a component by name |
+| `mutate_gameobject` | `POST /gameobject` | Create, delete, duplicate, rename, or toggle active on GameObjects |
+| `modify_component` | `POST /component` | Add or remove a component by type name |
+| `get_stats` | `GET /stats` | FPS, frame time, memory, GC collections, object count |
+| `undo_redo` | `POST /undo` | Undo or redo the last Editor action |
+| `get_project` | `GET /project` | Build target, product name, scenes in build, scripting backend |
+| `search_assets` | `GET /assets` | Search project assets by name and type |
+
+> All mutation endpoints integrate with Unity's Undo system — every change is Ctrl+Z reversible.
 
 ## Installation
 
@@ -45,13 +53,20 @@ unity-packages/
       CompileBuffer.cs      # Tracks compile errors/warnings
       LogBuffer.cs          # Ring buffer of 1000 log entries
       McpResponse.cs        # JSON envelope helpers
+      GameObjectFinder.cs   # Shared utility — finds active+inactive GameObjects by path
       Handlers/
         CompileHandler.cs   # GET /compile
         LogHandler.cs       # GET /logs
         SceneHandler.cs     # GET /scene
         PlayModeHandler.cs  # POST /playmode
-        GameObjectHandler.cs  # GET /gameobject
-        SetComponentHandler.cs # POST /setcomponent
+        GameObjectHandler.cs          # GET /gameobject
+        SetComponentHandler.cs        # POST /setcomponent
+        GameObjectMutationHandler.cs  # POST /gameobject
+        ComponentHandler.cs           # POST /component
+        StatsHandler.cs               # GET /stats
+        UndoHandler.cs                # POST /undo
+        ProjectHandler.cs             # GET /project
+        AssetHandler.cs               # GET /assets
 ```
 
 ## Requirements

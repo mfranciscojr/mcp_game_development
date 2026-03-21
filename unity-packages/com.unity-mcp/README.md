@@ -10,6 +10,16 @@ Exposes Unity Editor state to Claude Code via a local HTTP server on port 6400.
 | `get_logs` | Recent console logs (filter by error/warning/log) |
 | `get_scene_hierarchy` | Active scene as a JSON tree |
 | `set_play_mode` | Enter, exit, or pause Play Mode |
+| `get_gameobject` | Component list or field/property values for a specific GameObject |
+| `set_component` | Set a public field on a component by name |
+| `mutate_gameobject` | Create, delete, duplicate, rename, or toggle active on GameObjects |
+| `modify_component` | Add or remove a component by type name |
+| `get_stats` | FPS, frame time, memory, GC collections, object count |
+| `undo_redo` | Undo or redo the last Editor action |
+| `get_project` | Build target, product name, scenes in build, scripting backend |
+| `search_assets` | Search project assets by name and type |
+
+All mutation tools integrate with Unity Undo — changes are Ctrl+Z reversible.
 
 ## Adding to a new Unity project
 
