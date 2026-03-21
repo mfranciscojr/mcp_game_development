@@ -89,12 +89,18 @@ namespace UnityMCP
 
             try
             {
-                if      (path == "/compile"    && method == "GET")  CompileHandler.Handle(req, res);
-                else if (path == "/logs"       && method == "GET")  LogHandler.Handle(req, res);
-                else if (path == "/scene"      && method == "GET")  SceneHandler.Handle(req, res);
-                else if (path == "/playmode"   && method == "POST") PlayModeHandler.Handle(req, res);
-                else if (path == "/gameobject"    && method == "GET")  GameObjectHandler.Handle(req, res);
-                else if (path == "/setcomponent"  && method == "POST") SetComponentHandler.Handle(req, res);
+                if      (path == "/compile"      && method == "GET")  CompileHandler.Handle(req, res);
+                else if (path == "/logs"         && method == "GET")  LogHandler.Handle(req, res);
+                else if (path == "/scene"        && method == "GET")  SceneHandler.Handle(req, res);
+                else if (path == "/playmode"     && method == "POST") PlayModeHandler.Handle(req, res);
+                else if (path == "/gameobject"   && method == "GET")  GameObjectHandler.Handle(req, res);
+                else if (path == "/gameobject"   && method == "POST") GameObjectMutationHandler.Handle(req, res);
+                else if (path == "/setcomponent" && method == "POST") SetComponentHandler.Handle(req, res);
+                else if (path == "/component"    && method == "POST") ComponentHandler.Handle(req, res);
+                else if (path == "/stats"        && method == "GET")  StatsHandler.Handle(req, res);
+                else if (path == "/undo"         && method == "POST") UndoHandler.Handle(req, res);
+                else if (path == "/project"      && method == "GET")  ProjectHandler.Handle(req, res);
+                else if (path == "/assets"       && method == "GET")  AssetHandler.Handle(req, res);
                 else    CompileHandler.Send(res, 404, McpResponse.Error("Not found"));
             }
             catch (Exception ex)
