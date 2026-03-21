@@ -27,6 +27,7 @@ All C# lives under `unity-packages/com.unity-mcp/Editor/` in the `UnityMCP` name
 - **`Handlers/LogHandler.cs`** — `GET /logs?count=N&filter=error|warning|log`
 - **`Handlers/SceneHandler.cs`** — `GET /scene`; serializes active scene hierarchy (max 200 objects, depth 5)
 - **`Handlers/PlayModeHandler.cs`** — `POST /playmode` with `{"action":"enter"|"exit"|"pause"}`
+- **`Handlers/GameObjectHandler.cs`** — `GET /gameobject?name=<path>[&component=<TypeName>]`; without `component` returns the component list; with `component` reflects public fields and properties up to depth 2
 
 ## Key Architecture Constraints
 

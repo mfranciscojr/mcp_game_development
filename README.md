@@ -10,6 +10,7 @@ A Unity Editor package that exposes Unity Editor state to Claude Code via a loca
 | `get_logs` | `GET /logs` | Recent console logs (filter by `error`/`warning`/`log`) |
 | `get_scene_hierarchy` | `GET /scene` | Active scene as a JSON tree |
 | `set_play_mode` | `POST /playmode` | Enter, exit, or pause Play Mode |
+| `get_gameobject` | `GET /gameobject` | Component list or field/property values for a specific GameObject |
 
 ## Installation
 
@@ -48,6 +49,7 @@ unity-packages/
         LogHandler.cs       # GET /logs
         SceneHandler.cs     # GET /scene
         PlayModeHandler.cs  # POST /playmode
+        GameObjectHandler.cs # GET /gameobject
 ```
 
 ## Requirements
