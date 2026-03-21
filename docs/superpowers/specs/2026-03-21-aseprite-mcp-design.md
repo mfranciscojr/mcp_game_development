@@ -2,7 +2,7 @@
 
 **Date**: 2026-03-21
 **Status**: Draft
-**Scope**: TypeScript MCP server for Aseprite via CLI batch mode, ~25 tools
+**Scope**: TypeScript MCP server for Aseprite via CLI batch mode, 26 tools
 
 ## Context
 
@@ -84,7 +84,7 @@ aseprite-mcp/
 
 **`resize_sprite`**
 - Params: `path` (string), `width` (int), `height` (int), `method` (optional: "nearest"|"bilinear", default "nearest")
-- Lua: Opens, uses `app.command.SpriteSize{ui=false, width=w, height=h, method=methodInt}` where method maps to integer (0=nearest, 1=bilinear), saves
+- Lua: Opens, uses `app.command.SpriteSize{ui=false, width=w, height=h, method=method}` where method is passed as a string directly ("nearest" or "bilinear"), saves
 - Returns: `{path, width, height}`
 
 ### Layers (5 tools)
@@ -140,11 +140,11 @@ aseprite-mcp/
 
 All drawing tools operate on a specified layer and frame. Colors are hex strings (e.g. `"#FF0000"` or `"#FF000080"` for alpha). The generated Lua includes a shared `hexToColor` helper that parses hex to `Color{r=..., g=..., b=..., a=...}`.
 
-**Layer/frame targeting:** Each drawing script must: open the sprite, find the layer by name (default: `app.layer`), set `app.frame` to the target frame (default: frame 1), then ensure a cel exists for that layer+frame (create one if missing via `s:newCel(layer, frame)`). For `app.useTool` calls, pass `layer=layer, frame=frame` to target the correct cel.
+**Layer/frame targeting:** Each drawing script must: open the sprite, find the layer by name (default: `app.layer`), set `app.frame` to the target frame (default: frame 1), then ensure a cel exists for that layer+frame (create one if missing via `s:newCel(layer, frame)`). For `app.useTool` calls, pass `layer=layer, frame=frame` to target the correct cel. `app.useTool` automatically handles image resizing, so it is preferred over `image:drawPixel` for most operations.
 
 **`draw_pixel`**
 - Params: `path` (string), `x` (int), `y` (int), `color` (hex), `layer` (optional string), `frame` (optional int)
-- Lua: Targets layer+frame, gets `cel.image`, calls `image:drawPixel(x - cel.position.x, y - cel.position.y, app.pixelColor.rgba(r,g,b,a))`, saves
+- Lua: Targets layer+frame, uses `app.useTool{tool="pencil", points={Point(x,y)}, color=hexToColor(color), brush=Brush(1), layer=layer, frame=frame}`. This is preferred over `image:drawPixel` because it handles cel creation/resizing automatically and creates proper undo information.
 - Returns: `{x, y, color}`
 
 **`draw_line`**
@@ -193,17 +193,17 @@ All drawing tools operate on a specified layer and frame. Colors are hex strings
 
 **`export_spritesheet`**
 - Params: `path` (string), `outputImage` (string), `outputData` (optional string for JSON), `layout` (optional: "horizontal"|"vertical"|"rows"|"packed", default "packed"), `tag` (optional string to filter frames)
-- Lua: Opens sprite, calls `app.command.ExportSpriteSheet{ui=false, type=layoutEnum, textureFilename=outputImage, dataFilename=outputData, dataFormat=1, tag=tag}` where layout maps to: "horizontal"→SpriteSheetType.HORIZONTAL, "vertical"→SpriteSheetType.VERTICAL, "rows"→SpriteSheetType.ROWS, "packed"→SpriteSheetType.PACKED. `dataFormat=1` means JSON array format.
+- Lua: Opens sprite, calls `app.command.ExportSpriteSheet{ui=false, type=layoutEnum, textureFilename=outputImage, dataFilename=outputData, dataFormat=SpriteSheetDataFormat.JSON_ARRAY, tag=tag}` where layout maps to: "horizontal"→SpriteSheetType.HORIZONTAL, "vertical"→SpriteSheetType.VERTICAL, "rows"→SpriteSheetType.ROWS, "packed"→SpriteSheetType.PACKED.
 - Returns: `{imagePath, dataPath, frameCount, sheetWidth, sheetHeight}`
 
 **`export_gif`**
 - Params: `path` (string), `outputPath` (string), `scale` (optional float, default 1)
-- Lua: `s:saveCopyAs(outputPath)` where outputPath ends in .gif
+- Lua: Opens sprite. If `scale` != 1, uses `app.command.SpriteSize{ui=false, scale=scale}`. Calls `s:saveCopyAs(outputPath)` where outputPath ends in .gif. Changes are discarded (batch mode).
 - Returns: `{outputPath, frames, width, height}`
 
 **`export_slices`**
 - Params: `path` (string), `outputDir` (string), `format` (optional: "png"|"gif", default "png")
-- Lua: Opens sprite, iterates `s.slices`. For each slice: gets `slice.bounds` (Rectangle), creates a temp `Sprite(bounds.width, bounds.height)`, uses `image:drawSprite(s, frame, -bounds.x, -bounds.y)` to copy the region, calls `tempSprite:saveCopyAs(outputDir/sliceName.format)`, closes temp sprite. This avoids modifying the source sprite.
+- Lua: Opens sprite, iterates `s.slices`. For each slice: gets `slice.bounds` (Rectangle), creates a temp `Sprite(bounds.width, bounds.height)`, gets the temp sprite's active cel image, uses `tempImage:drawSprite(s, frameNum, Point(-bounds.x, -bounds.y))` to copy the region, calls `tempSprite:saveCopyAs(outputDir/sliceName.format)`, closes temp sprite. This avoids modifying the source sprite.
 - Returns: `{slices: [{name, path, bounds}]}`
 
 ## Lua JSON Serializer
