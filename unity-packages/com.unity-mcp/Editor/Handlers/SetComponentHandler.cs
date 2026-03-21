@@ -11,6 +11,7 @@ using System.Net;
 using System.Reflection;
 using System.Text;
 using System.Text.RegularExpressions;
+using UnityEditor;
 using UnityEngine;
 
 namespace UnityMCP.Handlers
@@ -32,7 +33,7 @@ namespace UnityMCP.Handlers
 
             string json = MainThreadQueue.Dispatch(() =>
             {
-                var go = GameObject.Find(objName);
+                var go = GameObjectFinder.Find(objName);
                 if (go == null)
                     return McpResponse.Error($"GameObject not found: {objName}");
 
@@ -54,6 +55,7 @@ namespace UnityMCP.Handlers
                 try   { converted = ConvertValue(rawValue, field.FieldType); }
                 catch (Exception ex) { return McpResponse.Error($"Cannot convert value: {ex.Message}"); }
 
+                Undo.RecordObject(comp, "MCP: set field");
                 field.SetValue(comp, converted);
 
                 string result = $"{{\"gameObject\":\"{McpResponse.Escape(go.name)}\"," +

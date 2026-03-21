@@ -32,7 +32,7 @@ namespace UnityMCP.Handlers
 
             string json = MainThreadQueue.Dispatch(() =>
             {
-                var go = GameObject.Find(objName);
+                var go = GameObjectFinder.Find(objName);
                 if (go == null)
                     return McpResponse.Error($"GameObject not found: {objName}");
 
